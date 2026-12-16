@@ -1,5 +1,7 @@
 ReMind – Psychological Assistance and Disaster Counseling Support Application
 
+Demo Video: https://youtu.be/XDCsCPjKPaY
+
 After a disaster, mental health is often overlooked, leaving individuals vulnerable to stress, anxiety, and trauma. HACKOPOTAMUS is a web application designed to provide timely psychological support by connecting users with trained counselors through chat, voice, and video calls. The platform also offers multilingual support, access to curated resources such as guides, videos, and NGO contacts, and facilitates online relief group formations for community support.
 
 Key Features:
