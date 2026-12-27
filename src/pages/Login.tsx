@@ -3,26 +3,35 @@ import React, { useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import {
   Alert,
-  Avatar,
   Box,
   Button,
   CircularProgress,
   Container,
   Grid,
+  IconButton,
+  InputAdornment,
   Link,
   TextField,
   Typography,
 } from '@mui/material';
-import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import ResponsiveBackground from '../components/ResponsiveBackground';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
+import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import BrandMark from '../components/BrandMark';
+import SupportArtworkCard from '../components/SupportArtworkCard';
+import ThemeToggleButton from '../components/ThemeToggleButton';
+import { useThemeMode } from '../hooks/useThemeMode';
 import { loginWithEmail, mapAuthError } from '../services/authService';
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const { tokens } = useThemeMode();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,91 +50,172 @@ const Login: React.FC = () => {
   return (
     <Box
       sx={{
-        position: 'relative',
-        isolation: 'isolate',
+        minHeight: '100dvh',
+        bgcolor: tokens.canvas,
+        color: tokens.ink,
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: '100vh',
+        flexDirection: 'column',
       }}
     >
-      <ResponsiveBackground webpSrcSet="/bgblur.webp 1920w" fallbackSrc="/bgblur.png" />
-      <Container component="main" maxWidth="xs" sx={{ p: 0 }}>
-        <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            padding: 3,
-            backgroundColor: 'white',
-            borderRadius: 2,
-            boxShadow: 3,
-          }}
-        >
-          <Avatar sx={{ m: 1, bgcolor: 'secondary.main' }}>
-            <LockOutlinedIcon />
-          </Avatar>
-          <Typography component="h1" variant="h5">
-            Sign in
-          </Typography>
-          <Box component="form" onSubmit={handleLogin} noValidate sx={{ mt: 1 }}>
-            {error && (
-              <Alert severity="error" sx={{ width: '100%', mt: 2 }}>
-                {error}
-              </Alert>
-            )}
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              id="email"
-              label="Email Address"
-              name="email"
-              autoComplete="email"
-              autoFocus
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={loading}
-            />
-            <TextField
-              margin="normal"
-              required
-              fullWidth
-              name="password"
-              label="Password"
-              type="password"
-              id="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={loading}
-            />
-            <Box sx={{ position: 'relative', mt: 3, mb: 2 }}>
-              <Button type="submit" fullWidth variant="contained" disabled={loading}>
-                Sign In
-              </Button>
-              {loading && (
-                <CircularProgress
-                  size={24}
-                  sx={{
-                    position: 'absolute',
-                    top: '50%',
-                    left: '50%',
-                    marginTop: '-12px',
-                    marginLeft: '-12px',
+      {/* Top Bar */}
+      <Box
+        component="header"
+        sx={{
+          bgcolor: tokens.panel,
+          borderBottom: `1px solid ${tokens.line}`,
+          px: { xs: 2.5, sm: 4.5, lg: 8 },
+          py: 1.75,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <BrandMark to="/" />
+        <ThemeToggleButton />
+      </Box>
+
+      {/* Split Content */}
+      <Container
+        component="main"
+        maxWidth={false}
+        sx={{
+          maxWidth: 1200,
+          flexGrow: 1,
+          display: 'flex',
+          alignItems: 'center',
+          py: { xs: 4, md: 6 },
+          px: { xs: 2.5, sm: 4.5 },
+        }}
+      >
+        <Grid container spacing={{ xs: 4, md: 7 }} alignItems="center" sx={{ width: '100%' }}>
+          <Grid size={{ xs: 12, md: 6 }} sx={{ display: { xs: 'none', md: 'block' } }}>
+            <SupportArtworkCard compact />
+            <Typography variant="h5" sx={{ mt: 3, mb: 0.75, fontWeight: 700 }}>
+              Make a little space for yourself.
+            </Typography>
+            <Typography variant="body2" sx={{ color: tokens.muted }}>
+              You don&apos;t need to know what to say before reaching out.
+            </Typography>
+          </Grid>
+
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Box
+              sx={{
+                maxWidth: 460,
+                mx: { xs: 'auto', md: 0 },
+                ml: { md: 'auto' },
+                p: { xs: 3, sm: 4 },
+                bgcolor: tokens.panel,
+                borderRadius: '16px',
+                border: `1px solid ${tokens.line}`,
+                boxShadow: tokens.shadowCard,
+              }}
+            >
+              <Box
+                sx={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: '12px',
+                  bgcolor: tokens.wash,
+                  color: tokens.accent,
+                  display: 'grid',
+                  placeItems: 'center',
+                  mb: 2,
+                }}
+              >
+                <FavoriteBorderIcon fontSize="small" />
+              </Box>
+
+              <Typography component="h1" variant="h4" sx={{ mb: 1, fontWeight: 700 }}>
+                Welcome back
+              </Typography>
+              <Typography variant="body2" sx={{ color: tokens.muted, mb: 2.5 }}>
+                Sign in with your ReMind account to continue your sessions or messages.
+              </Typography>
+
+              <Box component="form" onSubmit={handleLogin} noValidate>
+                {error && (
+                  <Alert severity="error" sx={{ mb: 2 }}>
+                    {error}
+                  </Alert>
+                )}
+
+                <TextField
+                  margin="normal"
+                  required
+                  fullWidth
+                  id="email"
+                  label="Email Address"
+                  name="email"
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  autoFocus
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={loading}
+                />
+
+                <TextField
+                  margin="normal"
+                  required
+                  fullWidth
+                  name="password"
+                  label="Password"
+                  placeholder="Enter your password"
+                  type={showPassword ? 'text' : 'password'}
+                  id="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={loading}
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            aria-label={showPassword ? 'Hide secret' : 'Toggle visibility'}
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            edge="end"
+                          >
+                            {showPassword ? (
+                              <VisibilityOffOutlinedIcon fontSize="small" />
+                            ) : (
+                              <VisibilityOutlinedIcon fontSize="small" />
+                            )}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    },
                   }}
                 />
-              )}
+
+                <Button
+                  type="submit"
+                  fullWidth
+                  variant="contained"
+                  size="large"
+                  disabled={loading}
+                  endIcon={!loading ? <ArrowForwardIcon fontSize="small" /> : undefined}
+                  sx={{ mt: 3, mb: 2.5 }}
+                >
+                  {loading ? <CircularProgress size={22} color="inherit" /> : 'Sign In'}
+                </Button>
+
+                <Typography variant="body2" align="center" sx={{ color: tokens.muted }}>
+                  New to ReMind?{' '}
+                  <Link
+                    component={RouterLink}
+                    to="/signup"
+                    underline="hover"
+                    sx={{ fontWeight: 600, color: tokens.accent }}
+                  >
+                    Get started
+                  </Link>
+                </Typography>
+              </Box>
             </Box>
-            <Grid container justifyContent="flex-end">
-              <Grid size="auto">
-                <Link component={RouterLink} to="/signup" variant="body2">
-                  {"Don't have an account? Sign Up"}
-                </Link>
-              </Grid>
-            </Grid>
-          </Box>
-        </Box>
+          </Grid>
+        </Grid>
       </Container>
     </Box>
   );

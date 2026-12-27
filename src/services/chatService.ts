@@ -26,6 +26,7 @@ import type {
   ChatMessage,
   ChatThread,
   PendingChatSummary,
+  UserChatListItem,
 } from '../types/domain';
 
 export const CHAT_PAGE_SIZE = 25;
@@ -278,6 +279,37 @@ export function subscribeCounselorChats(
       }
 
       onData({ chats, pendingChats, totalUnread });
+    },
+    onError
+  );
+}
+
+export function subscribeUserChats(
+  userUid: string,
+  onData: (chats: UserChatListItem[]) => void,
+  onError: (error: Error) => void
+): Unsubscribe {
+  const q = query(collection(db, 'chats'), where('participants', 'array-contains', userUid));
+  return onSnapshot(
+    q,
+    (querySnapshot) => {
+      const items: UserChatListItem[] = [];
+      for (const d of querySnapshot.docs) {
+        const chat = d.data() as Omit<ChatThread, 'id'>;
+        const participants = Array.isArray(chat.participants) ? chat.participants : [];
+        const counselorUid = participants.find((p) => p !== userUid);
+        if (!counselorUid) continue;
+
+        items.push({
+          id: d.id,
+          counselorId: counselorUid,
+          counselorName: chat.participantNames?.[counselorUid] || 'Counsellor',
+          lastMessage: chat.lastMessage?.text || 'No messages yet',
+          unreadCount: chat.userUnreadCount || 0,
+          status: chat.status || 'pending',
+        });
+      }
+      onData(items);
     },
     onError
   );

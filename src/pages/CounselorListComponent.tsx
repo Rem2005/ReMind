@@ -8,17 +8,22 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   CircularProgress,
   Grid,
   Typography,
 } from '@mui/material';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { useAuth } from '../hooks/useAuth';
+import { useThemeMode } from '../hooks/useThemeMode';
 import { ensureCounselorChat } from '../services/chatService';
 import { listListedCounselors } from '../services/counselorService';
 import type { Counselor } from '../types/domain';
+import { getInitials } from '../utils/initials';
 
 const CounselorListComponent: React.FC = () => {
   const { user } = useAuth();
+  const { tokens } = useThemeMode();
   const [counselors, setCounselors] = useState<Counselor[]>([]);
   const [loading, setLoading] = useState(true);
   const [chatCreationError, setChatCreationError] = useState<string | null>(null);
@@ -68,60 +73,90 @@ const CounselorListComponent: React.FC = () => {
 
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 5 }}>
         <CircularProgress />
       </Box>
     );
   }
 
   return (
-    <Box>
-      <Typography variant="h4" gutterBottom>
-        Find a Counselor
-      </Typography>
-      {chatCreationError && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {chatCreationError}
-        </Alert>
-      )}
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <Box>
+        <Typography variant="h4" sx={{ fontWeight: 700, mb: 0.5 }}>
+          Find a Counselor
+        </Typography>
+        <Typography variant="body2" sx={{ color: tokens.muted }}>
+          Select a verified recovery counsellor to start or continue a private conversation.
+        </Typography>
+      </Box>
+
+      {chatCreationError && <Alert severity="error">{chatCreationError}</Alert>}
+
       {counselors.length === 0 ? (
-        <Typography color="text.secondary">No counselors are currently listed.</Typography>
+        <Card>
+          <CardContent sx={{ p: 4, textAlign: 'center' }}>
+            <Typography sx={{ color: tokens.muted }}>
+              No counselors are currently listed.
+            </Typography>
+          </CardContent>
+        </Card>
       ) : (
-        <Grid container spacing={3}>
+        <Grid container spacing={2.5}>
           {counselors.map((counselor) => (
             <Grid size={{ xs: 12, sm: 6, md: 4 }} key={counselor.id}>
               <Card sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                <CardContent sx={{ flexGrow: 1 }}>
-                  <Avatar sx={{ width: 56, height: 56, mb: 2, bgcolor: 'primary.main' }}>
-                    {counselor.name.charAt(0)}
-                  </Avatar>
-                  <Typography variant="h6">{counselor.name}</Typography>
-                  <Typography color="text.secondary" gutterBottom>
-                    {counselor.specialization}
+                <CardContent sx={{ flexGrow: 1, p: 3 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+                    <Avatar
+                      sx={{
+                        width: 48,
+                        height: 48,
+                        bgcolor: tokens.wash,
+                        color: tokens.accent,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {getInitials(counselor.name, 'C')}
+                    </Avatar>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography variant="h6" noWrap sx={{ fontWeight: 700 }}>
+                        {counselor.name}
+                      </Typography>
+                      {counselor.specialization && (
+                        <Chip
+                          label={counselor.specialization}
+                          size="small"
+                          sx={{
+                            mt: 0.5,
+                            bgcolor: tokens.wash,
+                            color: tokens.accent,
+                            fontWeight: 600,
+                            fontSize: '0.725rem',
+                          }}
+                        />
+                      )}
+                    </Box>
+                  </Box>
+                  <Typography variant="body2" sx={{ color: tokens.muted, lineHeight: 1.6 }}>
+                    {counselor.bio}
                   </Typography>
-                  <Typography variant="body2">{counselor.bio}</Typography>
                 </CardContent>
-                <Box sx={{ p: 2, position: 'relative' }}>
+                <Box sx={{ px: 3, pb: 3, position: 'relative' }}>
                   <Button
                     fullWidth
                     variant="contained"
                     disabled={isCreatingChatId === counselor.id}
+                    endIcon={
+                      isCreatingChatId === counselor.id ? (
+                        <CircularProgress size={16} color="inherit" />
+                      ) : (
+                        <ArrowForwardIcon fontSize="small" />
+                      )
+                    }
                     onClick={() => void handleStartChat(counselor.id, counselor.name)}
                   >
                     Start Chat
                   </Button>
-                  {isCreatingChatId === counselor.id && (
-                    <CircularProgress
-                      size={24}
-                      sx={{
-                        position: 'absolute',
-                        top: '50%',
-                        left: '50%',
-                        marginTop: '-12px',
-                        marginLeft: '-12px',
-                      }}
-                    />
-                  )}
                 </Box>
               </Card>
             </Grid>

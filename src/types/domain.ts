@@ -43,6 +43,15 @@ export interface ChatListItem {
   unreadCount: number;
 }
 
+export interface UserChatListItem {
+  id: string;
+  counselorId: string;
+  counselorName: string;
+  lastMessage: string;
+  unreadCount: number;
+  status: ChatStatus;
+}
+
 export interface PendingChatSummary {
   id: string;
   clientName: string;
