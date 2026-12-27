@@ -1,27 +1,152 @@
-ReMind – Psychological Assistance and Disaster Counseling Support Application
+# HACKOPOTAMUS (`ReMind`) — Psychological Assistance & Disaster Counseling Platform
+
+`ReMind` (HACKOPOTAMUS) is a web application connecting individuals impacted by disasters with verified counselors for 1:1 text chat, voice/video sessions, and curated trauma recovery resources.
 
 Demo Video: https://youtu.be/XDCsCPjKPaY
 
-After a disaster, mental health is often overlooked, leaving individuals vulnerable to stress, anxiety, and trauma. HACKOPOTAMUS is a web application designed to provide timely psychological support by connecting users with trained counselors through chat, voice, and video calls. The platform also offers multilingual support, access to curated resources such as guides, videos, and NGO contacts, and facilitates online relief group formations for community support.
+---
 
-Key Features:
+## Implemented Core Functionality
 
-User-Counselor Communication: Chat, voice, and video calls for real-time counseling.
+- **Role-Based Authentication & Access Control:** Firebase Authentication with Email/Password signup (`user` role) and server-provisioned custom claims (`role: 'counselor'`) enforced across React Router (`ProtectedRoute`), Firestore rules, RTDB rules, and the token server.
+- **User Dashboard (`/user-dashboard`):** Browse listed counselors, initiate or reopen 1:1 counseling chats, and access curated external disaster mental-health guides, videos, and articles.
+- **Counselor Dashboard (`/counselor-dashboard`):** First-time counselor profile listing onboarding (`CounselorProfileForm`), active client count, pending chat requests, and unified chat inbox with unread message badges and real-time online status indicators.
+- **Real-Time 1:1 Chat & Video Calls (`/chat/:chatId`, `/counselor-chat/:chatId`):** Cursor-paginated Firestore messaging (`CHAT_PAGE_SIZE = 25`), symmetric unread counters, and Agora WebRTC audio/video calling backed by authenticated Firebase ID token verification.
 
-Multilingual Support: Reach users in multiple languages to ensure accessibility.
+---
 
-Online Support Groups: Create and join relief groups for collective emotional support.
+## Technology Stack
 
-Resource Hub: Access contacts, NGOs, books, videos, and coping strategies.
+- **Frontend:** React 19, TypeScript, Vite, Material UI (`@mui/material` v7), React Router v7
+- **Backend / BaaS:** Firebase Authentication, Cloud Firestore, Firebase Realtime Database (presence tracking)
+- **Video / Voice:** Agora WebRTC (`agora-rtc-sdk-ng`)
+- **Token Service (`server/`):** Node.js, Express 4, `firebase-admin`, `agora-token`, `helmet`, `cors`, `express-rate-limit`
+- **Quality & Testing:** ESLint, Prettier, TypeScript, Vitest, Testing Library, Node `node --test`, Supertest, `@firebase/rules-unit-testing`, Playwright, GitHub Actions CI
 
-Additional Features: Track personal progress via self-condition reports and enable donations to support affected communities.
+---
 
-Technology Stack:
+## Architecture Overview
 
-Frontend: React + Tailwind CSS
+```mermaid
+flowchart TB
+    Browser["React 19 + MUI v7 SPA (Vite)"]
+    Auth["Firebase Auth (ID Tokens + Custom Claims)"]
+    Firestore["Cloud Firestore (users, counselors, chats, messages)"]
+    RTDB["Firebase RTDB (/status/{uid} online presence)"]
+    TokenAPI["Express Token Service (POST /api/token)"]
+    Agora["Agora Cloud RTC"]
 
-Backend/Database: Firebase (Authentication, Firestore, Storage)
+    Browser -->|Sign in / ID token| Auth
+    Browser -->|Chat, counselor & user queries| Firestore
+    Browser -->|Presence heartbeat & status| RTDB
+    Browser -->|Bearer Firebase ID token + channelName| TokenAPI
+    TokenAPI -->|verifyIdToken + participant check| Auth
+    TokenAPI -->|Verify chats/channelName membership| Firestore
+    TokenAPI -->|Signed RTC 007 token| Browser
+    Browser -->|Media stream via RTC token| Agora
+```
 
-Internationalization: i18n (multilingual support)
+### Frontend Module Structure (`src/`)
+- `config/env.ts` & `lib/firebase.ts` — Typed environment config and Firebase initialization (with optional emulator mode).
+- `contexts/AuthContext.tsx` & `hooks/useAuth.ts` — Single auth listener resolving Auth user, custom claims, and user profile.
+- `services/` — Centralized Firebase and HTTP access (`authService`, `counselorService`, `chatService`, `presenceService`, `tokenService`).
+- `hooks/` — `useAuth`, `usePresence`, and `useAgoraCall`.
+- `components/` — Shared layout, routing, and media UI (`DashboardLayout`, `ProtectedRoute`, `ErrorBoundary`, `RouteFallback`, `ResponsiveBackground`, `ChatRoom`, `VideoCallPanel`).
+- `pages/` — Route-level views (`HomePage`, `Login`, `Signup`, `UserDashboard`, `CounselorDashboard`, `CounselorListComponent`, `CounselorChatList`, `CounselorProfileForm`, `ResourcesPage`, `UserChatInterface`, `CounselorChatInterface`).
 
-Objective: Provide immediate, accessible, and scalable psychological assistance to individuals impacted by disasters, ensuring mental health support is never overlooked.
+---
+
+## Authentication & Role Model
+
+1. **Public Signup (`/signup`):** Creates a Firebase Auth user and `users/{uid}` document strictly with `role: 'user'`. Firestore rules reject client attempts to self-assign `'counselor'` or mutate `role`/`email`.
+2. **Counselor Provisioning:** Trusted administrators grant or revoke counselor privileges server-side via `server/scripts/provision-counselor.js` (`role: 'counselor'` Firebase Auth custom claim).
+3. **Authorization Enforcement:**
+   - **Firestore (`firestore.rules`):** Enforces ownership on `users/{uid}`, custom-claim verification on counselor writes, participant-only chat/message reads and writes, and forbids `email` on public `counselors/{uid}` profiles.
+   - **RTDB (`database.rules.json`):** Restricts `/status/{uid}` writes to `auth.uid === $uid` and reads to the owner or verified counselors.
+   - **Token Server (`server/src/app.js`):** Verifies `Authorization: Bearer <idToken>` with `adminAuth.verifyIdToken(idToken, true)`, confirms `decodedToken.uid` is in `chats/{channelName}.participants`, and ignores client-supplied UIDs or roles when minting Agora tokens.
+
+---
+
+## Environment Variables & Local Setup
+
+### Prerequisites
+- Node.js 22+ and npm
+- Java (required only when running local Firebase Emulators)
+- Chromium via `npx playwright install chromium` (required only for E2E tests)
+
+### 1. Frontend Configuration (`.env.local` or `.env`)
+Copy `.env.example` to `.env.local`:
+- `VITE_TOKEN_SERVER_URL` — Token server base URL (e.g., `http://localhost:3001` locally, `https://...` in production).
+- `VITE_AGORA_APP_ID` — Agora Application ID (public client identifier; must match `AGORA_APP_ID` on the server).
+
+Optional Firebase client overrides (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MEASUREMENT_ID`, `VITE_USE_FIREBASE_EMULATORS`) are read by `src/config/env.ts` if pointing to a separate Firebase project or local emulators.
+
+### 2. Token Server Configuration (`server/.env`)
+Copy `server/.env.example` to `server/.env`:
+- `PORT` — HTTP port (default: `3001`).
+- `AGORA_APP_ID` — 32-character hex Agora App ID.
+- `AGORA_APP_CERTIFICATE` — 32-character hex Agora App Certificate (server-only secret; **never** commit or expose).
+- `AGORA_TOKEN_TTL_SECONDS` — Token TTL in seconds (`60`–`86400`, default: `3600`).
+- `CORS_ALLOWED_ORIGINS` — Comma-separated allowed frontend origins (required in production; wildcard `*` rejected; defaults to Vite localhost origins in development).
+- `FIREBASE_PROJECT_ID` — Firebase project ID used by `firebase-admin`.
+- `GOOGLE_APPLICATION_CREDENTIALS` — Path to a Firebase service account JSON file (never commit credentials) or Application Default Credentials in hosted environments.
+
+### 3. Install & Run Locally
+```bash
+npm ci
+npm --prefix server ci
+npm run start-all
+```
+Or run frontend and server separately:
+```bash
+npm run dev
+npm --prefix server start
+```
+
+### 4. Counselor Provisioning
+```bash
+node server/scripts/provision-counselor.js <firebase-uid> grant
+# To revoke:
+node server/scripts/provision-counselor.js <firebase-uid> revoke
+```
+
+---
+
+## Verification, Build & Emulator Testing
+
+All quality checks match `.github/workflows/ci.yml`:
+
+```bash
+npm run format:check
+npm run typecheck
+npm run lint
+npm test
+npm --prefix server test
+npm run build
+npm run check:budget
+```
+
+Emulator-backed tests (using local Firebase Emulators with zero production data):
+
+```bash
+npm run test:rules
+npm run test:e2e
+```
+
+---
+
+## Deployment Prerequisites
+
+The repository separates the static frontend (`npm run build` → `dist/`) and Node token server (`server/`):
+1. Deploy Firebase rules cleanly using Firebase CLI (`firebase deploy --only firestore:rules,database --project <project-id>`).
+2. Host `server/index.js` on an HTTPS Node 22+ environment with `NODE_ENV=production`, `CORS_ALLOWED_ORIGINS` restricted to the exact deployed frontend origin(s), Agora secrets, and `firebase-admin` credentials.
+3. Build and host `dist/` on a static SPA host configured with SPA fallback routing to `index.html`, passing `VITE_TOKEN_SERVER_URL` (`https://...`) and `VITE_AGORA_APP_ID`.
+
+---
+
+## Known Limitations
+
+- **Self-Condition / Mood Tracking:** The dashboard displays a placeholder notice; daily mood logging and progress charts are not yet implemented.
+- **Language Support:** The UI is currently English-only (`i18n` scaffolding was removed as unused).
+- **Group Support & Donations:** Community group chats and donation workflows are not implemented in this release.
+- **Automated WebRTC E2E Coverage:** Headless Playwright E2E tests verify emulator auth, counselor provisioning, security rules, live chat messaging, and real server Agora token retrieval; live camera/microphone media streaming against Agora Cloud requires manual testing with real media devices and Agora credentials.
