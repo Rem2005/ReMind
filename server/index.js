@@ -1,43 +1,23 @@
 // server/index.js
-const express = require('express');
-const { RtcTokenBuilder, RtcRole } = require('agora-access-token');
-const cors = require('cors');
-const app = express();
-const port = 3001;
+const fs = require('fs');
+const path = require('path');
+const { loadConfig } = require('./src/config');
+const { getFirebaseServices } = require('./src/firebaseAdmin');
+const { createApp } = require('./src/app');
 
-app.use(express.json());
-app.use(cors());
+const envFile = path.join(__dirname, '.env');
+if (
+  !process.env.SKIP_DOTENV &&
+  typeof process.loadEnvFile === 'function' &&
+  fs.existsSync(envFile)
+) {
+  process.loadEnvFile(envFile);
+}
 
-const APP_ID = '01702b01bf2d45ab98aa5cd85573e444';
-const APP_CERTIFICATE = '14f12ece47ea4a5c9097acb0b67bbe0a';
+const config = loadConfig();
+const { adminAuth, firestore } = getFirebaseServices(config.firebaseProjectId);
+const app = createApp({ config, adminAuth, firestore });
 
-app.get('/api/token', (req, res) => {
-  const { channelName, uid } = req.query;
-
-  if (!channelName) {
-    return res.status(400).json({ error: 'channelName is required' });
-  }
-
-  const currentTimestamp = Math.floor(Date.now() / 1000);
-  const expirationTimeInSeconds = 3600;
-  const role = RtcRole.PUBLISHER;
-
-  const token = RtcTokenBuilder.buildTokenWithUid(
-    APP_ID,
-    APP_CERTIFICATE,
-    channelName,
-    uid || 0,
-    role,
-    currentTimestamp + expirationTimeInSeconds
-  );
-
-  res.json({ token });
-});
-
-app.get('/', (req, res) => {
-  res.send('Token Server is Running');
-});
-
-app.listen(port, () => {
-  console.log(`Token server running at http://localhost:${port}`);
+app.listen(config.port, () => {
+  console.log(`Token server listening on port ${config.port}`);
 });
