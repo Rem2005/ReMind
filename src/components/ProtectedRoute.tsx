@@ -3,6 +3,7 @@ import { type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
 import { useAuth } from '../hooks/useAuth';
+import { useThemeMode } from '../hooks/useThemeMode';
 import type { AppRole } from '../types/domain';
 
 type ProtectedRouteProps = {
@@ -12,6 +13,7 @@ type ProtectedRouteProps = {
 
 const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
   const { user, role, loading } = useAuth();
+  const { tokens } = useThemeMode();
 
   if (loading) {
     return (
@@ -20,10 +22,11 @@ const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
           display: 'flex',
           justifyContent: 'center',
           alignItems: 'center',
-          height: '100vh',
+          minHeight: '100dvh',
+          bgcolor: tokens.canvas,
         }}
       >
-        <CircularProgress />
+        <CircularProgress aria-label="Verifying session" />
       </Box>
     );
   }

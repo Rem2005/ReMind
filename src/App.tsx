@@ -1,8 +1,9 @@
 // src/App.tsx
 import React, { Suspense } from 'react';
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
-import { Typography } from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import { AuthProvider } from './contexts/AuthContext';
+import { AppThemeProvider } from './contexts/ThemeContext';
 import { useAuth } from './hooks/useAuth';
 import { usePresence } from './hooks/usePresence';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -17,6 +18,29 @@ const UserDashboard = lazyWithRetry(() => import('./pages/UserDashboard'));
 const CounselorDashboard = lazyWithRetry(() => import('./pages/CounselorDashboard'));
 const UserChatInterface = lazyWithRetry(() => import('./pages/UserChatInterface'));
 const CounselorChatInterface = lazyWithRetry(() => import('./pages/CounselorChatInterface'));
+
+const NotFoundPage: React.FC = () => (
+  <Box
+    sx={{
+      minHeight: '100dvh',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      p: 3,
+      textAlign: 'center',
+      gap: 2,
+    }}
+  >
+    <Typography variant="h4">Page not found</Typography>
+    <Typography color="text.secondary">
+      The page you are looking for is unavailable or moved.
+    </Typography>
+    <Button variant="contained" href="/">
+      Back to home
+    </Button>
+  </Box>
+);
 
 const AppRoutes: React.FC = () => {
   const { user } = useAuth();
@@ -61,7 +85,7 @@ const AppRoutes: React.FC = () => {
               </ProtectedRoute>
             }
           />
-          <Route path="*" element={<Typography>404: Page Not Found</Typography>} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </Router>
@@ -69,11 +93,13 @@ const AppRoutes: React.FC = () => {
 };
 
 const App: React.FC = () => (
-  <ErrorBoundary>
-    <AuthProvider>
-      <AppRoutes />
-    </AuthProvider>
-  </ErrorBoundary>
+  <AppThemeProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </ErrorBoundary>
+  </AppThemeProvider>
 );
 
 export default App;
