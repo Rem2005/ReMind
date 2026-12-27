@@ -78,6 +78,7 @@ vi.mock('../services/counselorService', () => ({
 vi.mock('../services/chatService', () => ({
   ensureCounselorChat: (...args: unknown[]) => mockEnsureCounselorChat(...args),
   subscribeCounselorChats: (...args: unknown[]) => mockSubscribeCounselorChats(...args),
+  subscribeUserChats: () => vi.fn(),
   activateChat: (...args: unknown[]) => mockActivateChat(...args),
 }));
 
@@ -114,6 +115,8 @@ import CounselorChatList from '../pages/CounselorChatList';
 import CounselorDashboard from '../pages/CounselorDashboard';
 import UserDashboard from '../pages/UserDashboard';
 import ResourcesPage from '../pages/ResourcesPage';
+import HomePage from '../pages/HomePage';
+import { AppThemeProvider } from '../contexts/ThemeContext';
 
 describe('useAgoraCall & VideoCallPanel edge/error handling', () => {
   const fakeUser = {
@@ -184,27 +187,36 @@ describe('useAgoraCall & VideoCallPanel edge/error handling', () => {
     expect(result.current.error).toBe('Failed to start call. Please try again.');
   });
 
-  it('renders token fetch error and start/end call flow in VideoCallPanel', async () => {
-    mockFetchAgoraToken.mockRejectedValueOnce(new Error('Token denied'));
-    const { rerender } = render(<VideoCallPanel chatId="c1_u1" userId="u1" />);
-
-    await waitFor(() => expect(screen.getByText('Token denied')).toBeInTheDocument());
-
-    mockFetchAgoraToken.mockResolvedValueOnce({
+  it('renders token fetch error with retry recovery and start/end call flow in VideoCallPanel', async () => {
+    mockFetchAgoraToken.mockRejectedValueOnce(new Error('Token denied')).mockResolvedValueOnce({
       token: '007tok',
       appId: '00000000000000000000000000000001',
       uid: 'u1',
       expiresIn: 3600,
     });
-    rerender(<VideoCallPanel chatId="c1_u2" userId="u1" />);
+    render(<VideoCallPanel chatId="c1_u1" userId="u1" />);
+
+    await waitFor(() => expect(screen.getByText('Token denied')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Start Video Call' })).toBeEnabled()
     );
     fireEvent.click(screen.getByRole('button', { name: 'Start Video Call' }));
 
-    await waitFor(() => expect(screen.getByText('Video Call in Progress')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('One-on-one recovery session')).toBeInTheDocument()
+    );
     fireEvent.click(screen.getByRole('button', { name: 'End Call' }));
+
+    await waitFor(() => expect(screen.getByText('Leave the video room?')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Stay in room' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('One-on-one recovery session')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'End Call' }));
+    await waitFor(() => expect(screen.getByText('Leave the video room?')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Leave room' }));
 
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Start Video Call' })).toBeInTheDocument()
@@ -432,12 +444,44 @@ describe('Auth pages and dashboards loading/empty/error states', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Resources' })[0]);
     await waitFor(() => expect(screen.getByText('Mental Health Resources')).toBeInTheDocument());
 
-    const resourceLinks = screen.getAllByRole('link');
+    const resourceLinks = screen
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('target') === '_blank');
     expect(resourceLinks.length).toBeGreaterThan(0);
     for (const link of resourceLinks) {
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
   });
+
+  it('HomePage renders Figma sections and toggles light/dark theme', () => {
+    vi.spyOn(useAuthModule, 'useAuth').mockReturnValue({
+      user: null,
+      role: null,
+      profile: null,
+      loading: false,
+    });
+
+    render(
+      <AppThemeProvider>
+        <MemoryRouter>
+          <HomePage />
+        </MemoryRouter>
+      </AppThemeProvider>
+    );
+
+    expect(
+      screen.getByRole('heading', { name: /A little more room to breathe/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Support that meets you where you are.')).toBeInTheDocument();
+    expect(screen.getByText('Your space is yours.')).toBeInTheDocument();
+
+    const toggleBtn = screen.getByRole('button', { name: 'Switch to dark mode' });
+    fireEvent.click(toggleBtn);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+  }, 15000);
 
   it('ResourcesPage renders curated guides with safe external link attributes', () => {
     render(<ResourcesPage />);

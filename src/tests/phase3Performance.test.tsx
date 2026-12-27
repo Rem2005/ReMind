@@ -264,8 +264,10 @@ describe('CounselorChatList RTDB listener stability', () => {
       totalUnread: 1,
     });
 
-    await waitFor(() => expect(screen.getByText('Chat with Alice')).toBeInTheDocument());
-    expect(mockSubscribeUserPresence).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(screen.getByText('Chat with Alice')).toBeInTheDocument();
+      expect(mockSubscribeUserPresence).toHaveBeenCalledTimes(1);
+    });
     expect(unsubPresence).not.toHaveBeenCalled();
 
     // Update message text & unread count for the same clientId u1

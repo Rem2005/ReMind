@@ -9,9 +9,10 @@ Demo Video: https://youtu.be/XDCsCPjKPaY
 ## Implemented Core Functionality
 
 - **Role-Based Authentication & Access Control:** Firebase Authentication with Email/Password signup (`user` role) and server-provisioned custom claims (`role: 'counselor'`) enforced across React Router (`ProtectedRoute`), Firestore rules, RTDB rules, and the token server.
-- **User Dashboard (`/user-dashboard`):** Browse listed counselors, initiate or reopen 1:1 counseling chats, and access curated external disaster mental-health guides, videos, and articles.
+- **User Dashboard (`/user-dashboard`):** Overview hub with welcome banner and active conversations summary, verified counselor directory, two-pane `Messages` workspace (`subscribeUserChats`), and curated trauma recovery guides (`Resources`).
 - **Counselor Dashboard (`/counselor-dashboard`):** First-time counselor profile listing onboarding (`CounselorProfileForm`), active client count, pending chat requests, and unified chat inbox with unread message badges and real-time online status indicators.
-- **Real-Time 1:1 Chat & Video Calls (`/chat/:chatId`, `/counselor-chat/:chatId`):** Cursor-paginated Firestore messaging (`CHAT_PAGE_SIZE = 25`), symmetric unread counters, and Agora WebRTC audio/video calling backed by authenticated Firebase ID token verification.
+- **Real-Time 1:1 Chat & Video Calls (`/chat/:chatId`, `/counselor-chat/:chatId`):** Cursor-paginated Firestore messaging (`CHAT_PAGE_SIZE = 25`), symmetric unread counters, and Agora WebRTC audio/video calling with mic/camera mute toggles and leave-room confirmation backed by authenticated Firebase ID token verification.
+- **Theming & Accessibility:** Centralized light and dark theme tokens (`Plus Jakarta Sans` + `Inter` self-hosted fonts), `AppThemeProvider` persistence (`localStorage` + `<meta name="theme-color">`), responsive mobile navigation, and reduced-motion CSS support.
 
 ---
 
@@ -48,10 +49,12 @@ flowchart TB
 
 ### Frontend Module Structure (`src/`)
 - `config/env.ts` & `lib/firebase.ts` — Typed environment config and Firebase initialization (with optional emulator mode).
-- `contexts/AuthContext.tsx` & `hooks/useAuth.ts` — Single auth listener resolving Auth user, custom claims, and user profile.
+- `theme/` — Centralized light/dark color tokens, typography scale, motion timings (`tokens.ts`), and MUI theme factory (`createAppTheme.ts`).
+- `contexts/` — `AuthContext.tsx` (Auth user, custom claims, user profile) and `ThemeContext.tsx` (`AppThemeProvider` syncing `data-theme`, `colorScheme`, and `<meta name="theme-color">`).
 - `services/` — Centralized Firebase and HTTP access (`authService`, `counselorService`, `chatService`, `presenceService`, `tokenService`).
-- `hooks/` — `useAuth`, `usePresence`, and `useAgoraCall`.
-- `components/` — Shared layout, routing, and media UI (`DashboardLayout`, `ProtectedRoute`, `ErrorBoundary`, `RouteFallback`, `ResponsiveBackground`, `ChatRoom`, `VideoCallPanel`).
+- `hooks/` — `useAuth`, `usePresence`, `useAgoraCall` (Agora WebRTC room state + mic/camera track toggles + token retry), and `useThemeMode`.
+- `components/` — Shared layout, routing, branding, and media UI (`DashboardLayout`, `ProtectedRoute`, `ErrorBoundary`, `RouteFallback`, `BrandMark`, `SupportArtworkCard`, `ThemeToggleButton`, `ChatRoom`, `VideoCallPanel`).
+- `utils/` — Pure helpers (`initials.ts`, `lazyWithRetry.ts`).
 - `pages/` — Route-level views (`HomePage`, `Login`, `Signup`, `UserDashboard`, `CounselorDashboard`, `CounselorListComponent`, `CounselorChatList`, `CounselorProfileForm`, `ResourcesPage`, `UserChatInterface`, `CounselorChatInterface`).
 
 ---

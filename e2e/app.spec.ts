@@ -118,9 +118,11 @@ test.describe('HACKOPOTAMUS E2E Journeys (Firebase Emulators)', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'ReMind' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Login' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sign Up' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /A little more room to breathe/i })
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Get Started' }).first()).toBeVisible();
 
     await page.goto('/user-dashboard');
     await expect(page).toHaveURL(/\/login$/);
@@ -200,7 +202,7 @@ test.describe('HACKOPOTAMUS E2E Journeys (Firebase Emulators)', () => {
     await page.getByRole('button', { name: 'Sign In' }).click();
 
     await expect(page).toHaveURL(/\/user-dashboard$/);
-    await page.getByRole('button', { name: 'Chat' }).click();
+    await page.getByRole('button', { name: 'Chat', exact: true }).click();
     await expect(page.getByText('Dr. Maya Rao')).toBeVisible();
 
     await page.getByRole('button', { name: 'Start Chat' }).click();
