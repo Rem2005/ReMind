@@ -2,20 +2,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  AppBar,
+  Avatar,
   Box,
   Button,
   CircularProgress,
   IconButton,
   Paper,
   TextField,
-  Toolbar,
   Typography,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import SendIcon from '@mui/icons-material/Send';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { useAuth } from '../hooks/useAuth';
+import { useThemeMode } from '../hooks/useThemeMode';
 import {
   CHAT_PAGE_SIZE,
   fetchOlderChatMessages,
@@ -26,17 +26,42 @@ import {
   subscribeRecentChatMessages,
 } from '../services/chatService';
 import type { AppRole, ChatMessage } from '../types/domain';
+import BrandMark from './BrandMark';
+import ThemeToggleButton from './ThemeToggleButton';
 import VideoCallPanel from './VideoCallPanel';
+import { getInitials } from '../utils/initials';
 
 interface ChatRoomProps {
   chatId: string | undefined;
   role: AppRole;
   initialPeerName?: string;
   onBack?: () => void;
+  embedded?: boolean;
+  peerOnline?: boolean;
 }
 
-const ChatRoom: React.FC<ChatRoomProps> = ({ chatId, role, initialPeerName, onBack }) => {
+function formatMessageTime(ts: ChatMessage['timestamp']): string | null {
+  if (!ts) return null;
+  if (typeof (ts as { toDate?: () => Date }).toDate === 'function') {
+    const date = (ts as { toDate: () => Date }).toDate();
+    return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  if (ts instanceof Date) {
+    return ts.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  return null;
+}
+
+const ChatRoom: React.FC<ChatRoomProps> = ({
+  chatId,
+  role,
+  initialPeerName,
+  onBack,
+  embedded = false,
+  peerOnline,
+}) => {
   const { user } = useAuth();
+  const { tokens } = useThemeMode();
   const fallbackPeerName = role === 'counselor' ? 'Client' : 'Counselor';
   const [peerName, setPeerName] = useState(initialPeerName || fallbackPeerName);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -50,6 +75,10 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ chatId, role, initialPeerName, onBa
   const oldestCursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
   const initializedCursorRef = useRef(false);
   const lastNewestIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setPeerName(initialPeerName || fallbackPeerName);
+  }, [initialPeerName, fallbackPeerName]);
 
   useEffect(() => {
     setMessages([]);
@@ -113,7 +142,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ chatId, role, initialPeerName, onBa
 
   if (!user || !chatId) {
     return (
-      <Box sx={{ p: 2, textAlign: 'center' }}>
+      <Box sx={{ p: 3, textAlign: 'center', color: tokens.muted }}>
         <Typography variant="h6">Please log in and select a valid chat to continue.</Typography>
       </Box>
     );
@@ -143,118 +172,297 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ chatId, role, initialPeerName, onBa
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessage.trim()) return;
+    const pendingText = newMessage.trim();
+    if (!pendingText) return;
 
+    const rawText = newMessage;
+    setNewMessage('');
     try {
       setError(null);
       await sendChatMessage({
         chatId,
         senderId: user.uid,
         senderRole: role,
-        text: newMessage,
+        text: rawText,
       });
-      setNewMessage('');
     } catch {
+      setNewMessage((prev) => prev || rawText);
       setError('Failed to send message. Please try again.');
     }
   };
 
-  return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <AppBar position="static">
-        <Toolbar>
-          {onBack && (
-            <IconButton
-              color="inherit"
-              edge="start"
-              aria-label="Back to dashboard"
-              onClick={onBack}
-              sx={{ mr: 1 }}
-            >
-              <ArrowBackIcon />
-            </IconButton>
-          )}
-          <Typography variant="h6">Chat with {peerName}</Typography>
-        </Toolbar>
-      </AppBar>
+  const statusText =
+    peerOnline === true
+      ? 'Online'
+      : peerOnline === false
+        ? 'Offline'
+        : 'One-on-one private conversation';
 
-      {error && (
-        <Alert severity="error" onClose={() => setError(null)} sx={{ m: 2, mb: 0 }}>
-          {error}
-        </Alert>
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: embedded ? '100%' : '100dvh',
+        bgcolor: embedded ? 'transparent' : tokens.canvas,
+        color: tokens.ink,
+      }}
+    >
+      {/* Standalone Route Top Header */}
+      {!embedded && (
+        <Box
+          component="header"
+          sx={{
+            bgcolor: tokens.panel,
+            borderBottom: `1px solid ${tokens.line}`,
+            px: { xs: 2, sm: 4 },
+            py: 1.5,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 2,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            {onBack && (
+              <IconButton
+                edge="start"
+                aria-label="Back to dashboard"
+                onClick={onBack}
+                sx={{
+                  border: `1px solid ${tokens.line}`,
+                  bgcolor: tokens.panel,
+                  color: tokens.ink,
+                  '&:hover': { bgcolor: tokens.wash },
+                }}
+              >
+                <ArrowBackIcon fontSize="small" />
+              </IconButton>
+            )}
+            <BrandMark size="sm" to="/" />
+          </Box>
+          <ThemeToggleButton />
+        </Box>
       )}
 
-      <Box sx={{ flexGrow: 1, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column' }}>
-        {hasMoreOlder && (
-          <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => void handleLoadOlder()}
-              disabled={loadingOlder}
-            >
-              {loadingOlder ? 'Loading older messages...' : 'Load older messages'}
-            </Button>
-          </Box>
+      {/* Main Conversation Container */}
+      <Box
+        sx={{
+          flexGrow: 1,
+          minHeight: 0,
+          width: '100%',
+          maxWidth: embedded ? 'none' : 980,
+          mx: 'auto',
+          px: embedded ? 0 : { xs: 1.5, sm: 3 },
+          py: embedded ? 0 : { xs: 1.5, sm: 2.5 },
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        {error && (
+          <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 1.5 }}>
+            {error}
+          </Alert>
         )}
 
-        {loadingMessages ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', my: 4 }}>
-            <CircularProgress size={24} aria-label="Loading messages" />
-          </Box>
-        ) : messages.length === 0 ? (
-          <Typography color="text.secondary" align="center" sx={{ my: 4 }}>
-            No messages yet. Start the conversation!
-          </Typography>
-        ) : (
-          messages.map((msg) => (
-            <Paper
-              key={msg.id}
-              sx={{
-                p: 1.5,
-                mb: 1,
-                maxWidth: '70%',
-                wordBreak: 'break-word',
-                alignSelf: msg.senderId === user.uid ? 'flex-end' : 'flex-start',
-                bgcolor: msg.senderId === user.uid ? 'primary.main' : 'grey.300',
-                color: msg.senderId === user.uid ? 'primary.contrastText' : 'inherit',
-                ml: msg.senderId === user.uid ? 'auto' : 0,
-                mr: msg.senderId !== user.uid ? 'auto' : 0,
-              }}
-            >
-              {msg.text}
-            </Paper>
-          ))
-        )}
-        <div ref={messagesEndRef} />
-      </Box>
-
-      <Box sx={{ p: 2, bgcolor: 'background.paper' }}>
-        <VideoCallPanel chatId={chatId} userId={user.uid} />
-        <Box component="form" onSubmit={handleSendMessage} sx={{ mt: 2 }}>
-          <TextField
-            fullWidth
-            variant="outlined"
-            placeholder="Type a message..."
-            inputProps={{ 'aria-label': 'Message input' }}
-            value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
-            slotProps={{
-              input: {
-                endAdornment: (
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    endIcon={<SendIcon />}
-                    disabled={!newMessage.trim()}
-                  >
-                    Send
-                  </Button>
-                ),
-              },
+        <Paper
+          elevation={0}
+          sx={{
+            flexGrow: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            bgcolor: tokens.panel,
+            borderRadius: embedded ? 0 : '16px',
+            border: embedded ? 'none' : `1px solid ${tokens.line}`,
+            boxShadow: embedded ? 'none' : tokens.shadowCard,
+            overflow: 'hidden',
+          }}
+        >
+          {/* Thread Header */}
+          <Box
+            sx={{
+              px: { xs: 2, sm: 3 },
+              py: 1.75,
+              borderBottom: `1px solid ${tokens.line}`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1.5,
             }}
-          />
-        </Box>
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
+              <Avatar
+                sx={{
+                  width: 40,
+                  height: 40,
+                  bgcolor: tokens.wash,
+                  color: tokens.accent,
+                  fontWeight: 700,
+                  fontSize: '0.875rem',
+                }}
+              >
+                {getInitials(peerName, 'RM')}
+              </Avatar>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography
+                  variant="subtitle1"
+                  noWrap
+                  sx={{ fontWeight: 700, color: tokens.ink, lineHeight: 1.25 }}
+                >
+                  Chat with {peerName}
+                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.25 }}>
+                  {peerOnline !== undefined && (
+                    <Box
+                      component="span"
+                      sx={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: '50%',
+                        bgcolor: peerOnline ? tokens.online : tokens.muted,
+                        display: 'inline-block',
+                      }}
+                    />
+                  )}
+                  <Typography variant="caption" sx={{ color: tokens.muted }}>
+                    {statusText}
+                  </Typography>
+                </Box>
+              </Box>
+            </Box>
+          </Box>
+
+          {/* Messages Stream */}
+          <Box
+            sx={{
+              flexGrow: 1,
+              minHeight: 0,
+              overflowY: 'auto',
+              px: { xs: 2, sm: 3 },
+              py: 2.5,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.5,
+            }}
+          >
+            {hasMoreOlder && (
+              <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => void handleLoadOlder()}
+                  disabled={loadingOlder}
+                >
+                  {loadingOlder ? 'Loading older messages...' : 'Load older messages'}
+                </Button>
+              </Box>
+            )}
+
+            {loadingMessages ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', my: 5 }}>
+                <CircularProgress size={24} aria-label="Loading messages" />
+              </Box>
+            ) : messages.length === 0 ? (
+              <Box
+                sx={{
+                  my: 'auto',
+                  mx: 'auto',
+                  maxWidth: 360,
+                  textAlign: 'center',
+                  py: 4,
+                  px: 2,
+                }}
+              >
+                <Typography variant="body1" sx={{ fontWeight: 600, mb: 0.5 }}>
+                  No messages yet. Start the conversation!
+                </Typography>
+                <Typography variant="body2" sx={{ color: tokens.muted }}>
+                  Take your time and share only what you feel comfortable sharing.
+                </Typography>
+              </Box>
+            ) : (
+              messages.map((msg) => {
+                const isOwn = msg.senderId === user.uid;
+                const formattedTime = formatMessageTime(msg.timestamp);
+                return (
+                  <Box
+                    key={msg.id}
+                    sx={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: isOwn ? 'flex-end' : 'flex-start',
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        px: 2,
+                        py: 1.25,
+                        maxWidth: { xs: '86%', sm: '72%' },
+                        wordBreak: 'break-word',
+                        borderRadius: isOwn ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
+                        bgcolor: isOwn ? tokens.action : tokens.wash,
+                        color: isOwn ? tokens.onAction : tokens.ink,
+                        fontSize: '0.9375rem',
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      {msg.text}
+                    </Box>
+                    <Typography
+                      variant="caption"
+                      sx={{ color: tokens.muted, mt: 0.4, px: 0.5, fontSize: '0.725rem' }}
+                    >
+                      {isOwn ? 'You' : peerName}
+                      {formattedTime ? ` · ${formattedTime}` : ''}
+                    </Typography>
+                  </Box>
+                );
+              })
+            )}
+            <div ref={messagesEndRef} />
+          </Box>
+
+          {/* Video Counselling Panel & Message Composer */}
+          <Box
+            sx={{
+              px: { xs: 2, sm: 3 },
+              py: 2,
+              borderTop: `1px solid ${tokens.line}`,
+              bgcolor: tokens.panel,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 1.5,
+            }}
+          >
+            <VideoCallPanel chatId={chatId} userId={user.uid} peerName={peerName} />
+
+            <Box
+              component="form"
+              onSubmit={handleSendMessage}
+              sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}
+            >
+              <TextField
+                fullWidth
+                variant="outlined"
+                placeholder="Write a message..."
+                inputProps={{ 'aria-label': 'Message input' }}
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+              />
+              <Button
+                type="submit"
+                variant="contained"
+                size="large"
+                endIcon={<SendIcon fontSize="small" />}
+                disabled={!newMessage.trim()}
+                sx={{ flexShrink: 0 }}
+              >
+                Send
+              </Button>
+            </Box>
+          </Box>
+        </Paper>
       </Box>
     </Box>
   );

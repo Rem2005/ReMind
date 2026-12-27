@@ -14,20 +14,28 @@ export interface UseAgoraCallResult {
   inCall: boolean;
   loading: boolean;
   canStartCall: boolean;
+  micMuted: boolean;
+  cameraMuted: boolean;
   error: string | null;
   localVideoTrack: ICameraVideoTrack | null;
   remoteUsers: IAgoraRTCRemoteUser[];
   joinCall: () => Promise<void>;
   leaveCall: () => Promise<void>;
+  toggleMic: () => Promise<void>;
+  toggleCamera: () => Promise<void>;
+  retryToken: () => void;
 }
 
 export function useAgoraCall(chatId: string, userId: string): UseAgoraCallResult {
   const { user } = useAuth();
   const [inCall, setInCall] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
+  const [cameraMuted, setCameraMuted] = useState(false);
   const [token, setToken] = useState<string | null>(null);
   const [appId, setAppId] = useState<string | null>(env.agoraAppId);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [tokenAttempt, setTokenAttempt] = useState(0);
   const [remoteUsers, setRemoteUsers] = useState<IAgoraRTCRemoteUser[]>([]);
   const [localVideoTrack, setLocalVideoTrack] = useState<ICameraVideoTrack | null>(null);
 
@@ -46,6 +54,8 @@ export function useAgoraCall(chatId: string, userId: string): UseAgoraCallResult
       localVideoTrackRef.current = null;
     }
     setLocalVideoTrack(null);
+    setMicMuted(false);
+    setCameraMuted(false);
   }, []);
 
   useEffect(() => {
@@ -81,7 +91,7 @@ export function useAgoraCall(chatId: string, userId: string): UseAgoraCallResult
       active = false;
       controller.abort();
     };
-  }, [chatId, userId, user]);
+  }, [chatId, userId, user, tokenAttempt]);
 
   useEffect(() => {
     const client = AgoraRTC.createClient({ mode: 'rtc', codec: 'vp8' });
@@ -132,6 +142,8 @@ export function useAgoraCall(chatId: string, userId: string): UseAgoraCallResult
       localAudioTrackRef.current = audioTrack;
       localVideoTrackRef.current = videoTrack;
       setLocalVideoTrack(videoTrack);
+      setMicMuted(false);
+      setCameraMuted(false);
       await client.publish([audioTrack, videoTrack]);
       setInCall(true);
       setError(null);
@@ -153,14 +165,40 @@ export function useAgoraCall(chatId: string, userId: string): UseAgoraCallResult
     setRemoteUsers([]);
   }, [closeLocalTracks]);
 
+  const toggleMic = useCallback(async () => {
+    const track = localAudioTrackRef.current;
+    if (!track || typeof track.setEnabled !== 'function') return;
+    const nextMuted = !micMuted;
+    await track.setEnabled(!nextMuted);
+    setMicMuted(nextMuted);
+  }, [micMuted]);
+
+  const toggleCamera = useCallback(async () => {
+    const track = localVideoTrackRef.current;
+    if (!track || typeof track.setEnabled !== 'function') return;
+    const nextMuted = !cameraMuted;
+    await track.setEnabled(!nextMuted);
+    setCameraMuted(nextMuted);
+  }, [cameraMuted]);
+
+  const retryToken = useCallback(() => {
+    setError(null);
+    setTokenAttempt((count) => count + 1);
+  }, []);
+
   return {
     inCall,
     loading,
     canStartCall: Boolean(token && appId),
+    micMuted,
+    cameraMuted,
     error,
     localVideoTrack,
     remoteUsers,
     joinCall,
     leaveCall,
+    toggleMic,
+    toggleCamera,
+    retryToken,
   };
 }
