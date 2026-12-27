@@ -15,7 +15,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "skipLibCheck": true,            // skip type checks for node_modules (reduces MUI/other lib errors)
+    "skipLibCheck": true, // skip type checks for node_modules (reduces MUI/other lib errors)
 
     /* Emit */
     "noEmit": true,

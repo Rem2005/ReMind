@@ -1,0 +1,11 @@
+node_modules
+server/node_modules
+dist
+dist-ssr
+playwright-report
+test-results
+public/pdfs
+docs
+package-lock.json
+server/package-lock.json
+*.log
