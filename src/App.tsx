@@ -1,55 +1,30 @@
 // src/App.tsx
-import React from "react";
-import type { ReactNode } from "react";
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import HomePage from './pages/HomePage';
-import Login from './pages/Login';
-import Signup from './pages/Signup';
-import UserDashboard from './pages/UserDashboard';
-import CounselorDashboard from './pages/CounsellorDashboard';
-import UserChatInterface from './pages/UserChatInterface';
-import CounselorChatInterface from './pages/CounselorChatInterface';
+import React, { Suspense } from 'react';
+import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { Typography } from '@mui/material';
+import { AuthProvider } from './contexts/AuthContext';
+import { useAuth } from './hooks/useAuth';
+import { usePresence } from './hooks/usePresence';
+import ErrorBoundary from './components/ErrorBoundary';
 import ProtectedRoute from './components/ProtectedRoute';
-import { usePresence } from './hooks/userPresence';
-import { Typography, Box } from '@mui/material';
+import RouteFallback from './components/RouteFallback';
+import HomePage from './pages/HomePage';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 
-// --- Error Boundary with proper types ---
-interface ErrorBoundaryState {
-  error: Error | null;
-}
+const Login = lazyWithRetry(() => import('./pages/Login'));
+const Signup = lazyWithRetry(() => import('./pages/Signup'));
+const UserDashboard = lazyWithRetry(() => import('./pages/UserDashboard'));
+const CounselorDashboard = lazyWithRetry(() => import('./pages/CounselorDashboard'));
+const UserChatInterface = lazyWithRetry(() => import('./pages/UserChatInterface'));
+const CounselorChatInterface = lazyWithRetry(() => import('./pages/CounselorChatInterface'));
 
-interface ErrorBoundaryProps {
-  children: ReactNode;
-}
-
-class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { error: null };
-
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { error };
-  }
-
-  render() {
-    if (this.state.error) {
-      return (
-        <Box sx={{ p: 2, textAlign: 'center' }}>
-          <Typography color="error">
-            Error: {this.state.error?.message || 'Something went wrong'}
-          </Typography>
-        </Box>
-      );
-    }
-    return this.props.children;
-  }
-}
-
-// --- App Component ---
-const App: React.FC = () => {
-  usePresence();
+const AppRoutes: React.FC = () => {
+  const { user } = useAuth();
+  usePresence(user?.uid);
 
   return (
-    <ErrorBoundary>
-      <Router>
+    <Router>
+      <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<Login />} />
@@ -57,7 +32,7 @@ const App: React.FC = () => {
           <Route
             path="/user-dashboard"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['user']}>
                 <UserDashboard />
               </ProtectedRoute>
             }
@@ -65,7 +40,7 @@ const App: React.FC = () => {
           <Route
             path="/counselor-dashboard"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['counselor']}>
                 <CounselorDashboard />
               </ProtectedRoute>
             }
@@ -73,7 +48,7 @@ const App: React.FC = () => {
           <Route
             path="/chat/:chatId"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['user']}>
                 <UserChatInterface />
               </ProtectedRoute>
             }
@@ -81,16 +56,24 @@ const App: React.FC = () => {
           <Route
             path="/counselor-chat/:chatId"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['counselor']}>
                 <CounselorChatInterface />
               </ProtectedRoute>
             }
           />
           <Route path="*" element={<Typography>404: Page Not Found</Typography>} />
         </Routes>
-      </Router>
-    </ErrorBoundary>
+      </Suspense>
+    </Router>
   );
 };
+
+const App: React.FC = () => (
+  <ErrorBoundary>
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  </ErrorBoundary>
+);
 
 export default App;

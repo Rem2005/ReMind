@@ -1,26 +1,26 @@
 // src/components/ProtectedRoute.tsx
-
-import { Navigate } from "react-router-dom";
-import { useAuthState } from "react-firebase-hooks/auth";
-import { auth } from "../firebase";
-import { Box, CircularProgress } from "@mui/material";
-import type { ReactNode } from "react"; // ✅ type-only import
+import { type ReactNode } from 'react';
+import { Navigate } from 'react-router-dom';
+import { Box, CircularProgress } from '@mui/material';
+import { useAuth } from '../hooks/useAuth';
+import type { AppRole } from '../types/domain';
 
 type ProtectedRouteProps = {
   children: ReactNode;
+  allowedRoles?: AppRole[];
 };
 
-const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
-  const [user, loading] = useAuthState(auth);
+const ProtectedRoute = ({ children, allowedRoles }: ProtectedRouteProps) => {
+  const { user, role, loading } = useAuth();
 
   if (loading) {
     return (
       <Box
         sx={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          height: "100vh",
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: '100vh',
         }}
       >
         <CircularProgress />
@@ -29,10 +29,15 @@ const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
   }
 
   if (!user) {
-    return <Navigate to="/login" />;
+    return <Navigate to="/login" replace />;
   }
 
-  return <>{children}</>; // ✅ safe for multiple children too
+  if (allowedRoles && (!role || !allowedRoles.includes(role))) {
+    const fallbackPath = role === 'counselor' ? '/counselor-dashboard' : '/user-dashboard';
+    return <Navigate to={fallbackPath} replace />;
+  }
+
+  return <>{children}</>;
 };
 
 export default ProtectedRoute;

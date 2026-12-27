@@ -71,7 +71,12 @@ const ResourcesPage: React.FC = () => {
         <List disablePadding>
           {books.map((item, index) => (
             <ListItem key={index} divider={index < books.length - 1}>
-              <Link href={item.url} target="_blank" rel="noopener" sx={{ width: '100%', textDecoration: 'none', color: 'inherit' }}>
+              <Link
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                sx={{ width: '100%', textDecoration: 'none', color: 'inherit' }}
+              >
                 <ListItemText primary={item.title} />
               </Link>
             </ListItem>
@@ -86,7 +91,12 @@ const ResourcesPage: React.FC = () => {
         <List disablePadding>
           {videos.map((item, index) => (
             <ListItem key={index} divider={index < videos.length - 1}>
-              <Link href={item.url} target="_blank" rel="noopener" sx={{ width: '100%', textDecoration: 'none', color: 'inherit' }}>
+              <Link
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                sx={{ width: '100%', textDecoration: 'none', color: 'inherit' }}
+              >
                 <ListItemText primary={item.title} />
               </Link>
             </ListItem>
@@ -101,7 +111,12 @@ const ResourcesPage: React.FC = () => {
         <List disablePadding>
           {blogposts.map((item, index) => (
             <ListItem key={index} divider={index < blogposts.length - 1}>
-              <Link href={item.url} target="_blank" rel="noopener" sx={{ width: '100%', textDecoration: 'none', color: 'inherit' }}>
+              <Link
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                sx={{ width: '100%', textDecoration: 'none', color: 'inherit' }}
+              >
                 <ListItemText primary={item.title} />
               </Link>
             </ListItem>

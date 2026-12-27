@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Box, Typography, Button, Container, Grid } from '@mui/material';
 import { keyframes } from '@emotion/react';
 import '@fontsource/playfair-display'; // Import Playfair Display
+import ResponsiveBackground from '../components/ResponsiveBackground';
 
 // --- SUBTLE BACKGROUND ANIMATION ---
 const kenBurnsEffect = keyframes`
@@ -35,6 +36,7 @@ const HomePage: React.FC = () => {
     <Box
       sx={{
         position: 'relative',
+        isolation: 'isolate',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -42,42 +44,37 @@ const HomePage: React.FC = () => {
         color: 'white',
         textAlign: 'center',
         overflow: 'hidden',
-        '&::before': {
-          content: '""',
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
-          backgroundImage: `url(/bg.png)`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundRepeat: 'no-repeat',
-          animation: `${kenBurnsEffect} 30s infinite alternate linear`,
-          zIndex: -1,
-        }
       }}
     >
+      <ResponsiveBackground
+        webpSrcSet="/bg-1280.webp 1280w, /bg.webp 1920w"
+        fallbackSrc="/bg.png"
+        fetchPriority="high"
+        sx={{
+          animation: `${kenBurnsEffect} 30s infinite alternate linear`,
+          willChange: 'transform',
+        }}
+      />
       <Container maxWidth="md">
-        <Typography 
-          variant="h1" 
-          component="h1" 
+        <Typography
+          variant="h1"
+          component="h1"
           gutterBottom
-          sx={{ 
+          sx={{
             fontFamily: "'Playfair Display', serif", // Apply Playfair
-            fontWeight: 'bold', 
+            fontWeight: 'bold',
             textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
             animation: `${fadeIn} 1.5s ease-out forwards`,
           }}
         >
           ReMind
         </Typography>
-        <Typography 
-          variant="h5" 
-          component="p" 
+        <Typography
+          variant="h5"
+          component="p"
           gutterBottom
-          sx={{ 
-            mb: 4, 
+          sx={{
+            mb: 4,
             fontFamily: "'Playfair Display', serif",
             fontWeight: 'bold', // make it bold
             color: 'white',
@@ -88,16 +85,16 @@ const HomePage: React.FC = () => {
         >
           Strength After The Storm
         </Typography>
-        <Grid 
-          container 
-          spacing={2} 
+        <Grid
+          container
+          spacing={2}
           justifyContent="center"
           sx={{
             animation: `${fadeIn} 1.5s ease-out 1s forwards`,
             opacity: 0,
           }}
         >
-          <Grid item>
+          <Grid size="auto">
             <Button
               variant="contained"
               color="primary"
@@ -108,7 +105,7 @@ const HomePage: React.FC = () => {
               Login
             </Button>
           </Grid>
-          <Grid item>
+          <Grid size="auto">
             <Button
               variant="outlined"
               color="inherit"

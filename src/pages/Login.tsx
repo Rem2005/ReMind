@@ -1,17 +1,21 @@
 // src/pages/Login.tsx
-
 import React, { useState } from 'react';
-import { useNavigate, Link as RouterLink } from 'react-router-dom';
-import { signInWithEmailAndPassword } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from '../firebase';
-
-// MUI Imports
-import { 
-    Container, Box, Avatar, Typography, TextField, Button, 
-    CircularProgress, Alert, Grid, Link 
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import {
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  CircularProgress,
+  Container,
+  Grid,
+  Link,
+  TextField,
+  Typography,
 } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import ResponsiveBackground from '../components/ResponsiveBackground';
+import { loginWithEmail, mapAuthError } from '../services/authService';
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -25,32 +29,10 @@ const Login: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const user = userCredential.user;
-      const docRef = doc(db, "users", user.uid);
-      const docSnap = await getDoc(docRef);
-
-      if (docSnap.exists()) {
-        const userData = docSnap.data();
-        if (userData?.role === 'user') {
-          navigate('/user-dashboard');
-        } else if (userData?.role === 'counselor') {
-          navigate('/counselor-dashboard');
-        } else {
-          setError("User role not found. Please contact support.");
-          await auth.signOut();
-        }
-      } else {
-        setError("User data not found in database.");
-        await auth.signOut();
-      }
-    } catch (err: any) {
-      if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
-        setError('Invalid email or password. Please try again.');
-      } else {
-        setError('An unexpected error occurred. Please try again later.');
-      }
-      console.error("Login error:", err);
+      const role = await loginWithEmail(email, password);
+      navigate(role === 'counselor' ? '/counselor-dashboard' : '/user-dashboard');
+    } catch (err: unknown) {
+      setError(mapAuthError(err));
     } finally {
       setLoading(false);
     }
@@ -59,16 +41,15 @@ const Login: React.FC = () => {
   return (
     <Box
       sx={{
+        position: 'relative',
+        isolation: 'isolate',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         minHeight: '100vh',
-        // --- THIS IS THE UPDATE ---
-        backgroundImage: `url(/bgblur.png)`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
       }}
     >
+      <ResponsiveBackground webpSrcSet="/bgblur.webp 1920w" fallbackSrc="/bgblur.png" />
       <Container component="main" maxWidth="xs" sx={{ p: 0 }}>
         <Box
           sx={{
@@ -81,19 +62,66 @@ const Login: React.FC = () => {
             boxShadow: 3,
           }}
         >
-          <Avatar sx={{ m: 1, bgcolor: 'secondary.main' }}><LockOutlinedIcon /></Avatar>
-          <Typography component="h1" variant="h5">Sign in</Typography>
+          <Avatar sx={{ m: 1, bgcolor: 'secondary.main' }}>
+            <LockOutlinedIcon />
+          </Avatar>
+          <Typography component="h1" variant="h5">
+            Sign in
+          </Typography>
           <Box component="form" onSubmit={handleLogin} noValidate sx={{ mt: 1 }}>
-            {error && <Alert severity="error" sx={{ width: '100%', mt: 2 }}>{error}</Alert>}
-            <TextField margin="normal" required fullWidth id="email" label="Email Address" name="email" autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading} />
-            <TextField margin="normal" required fullWidth name="password" label="Password" type="password" id="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={loading} />
+            {error && (
+              <Alert severity="error" sx={{ width: '100%', mt: 2 }}>
+                {error}
+              </Alert>
+            )}
+            <TextField
+              margin="normal"
+              required
+              fullWidth
+              id="email"
+              label="Email Address"
+              name="email"
+              autoComplete="email"
+              autoFocus
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={loading}
+            />
+            <TextField
+              margin="normal"
+              required
+              fullWidth
+              name="password"
+              label="Password"
+              type="password"
+              id="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={loading}
+            />
             <Box sx={{ position: 'relative', mt: 3, mb: 2 }}>
-              <Button type="submit" fullWidth variant="contained" disabled={loading}>Sign In</Button>
-              {loading && <CircularProgress size={24} sx={{ position: 'absolute', top: '50%', left: '50%', marginTop: '-12px', marginLeft: '-12px' }} />}
+              <Button type="submit" fullWidth variant="contained" disabled={loading}>
+                Sign In
+              </Button>
+              {loading && (
+                <CircularProgress
+                  size={24}
+                  sx={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    marginTop: '-12px',
+                    marginLeft: '-12px',
+                  }}
+                />
+              )}
             </Box>
             <Grid container justifyContent="flex-end">
-              <Grid item>
-                <Link component={RouterLink} to="/signup" variant="body2">{"Don't have an account? Sign Up"}</Link>
+              <Grid size="auto">
+                <Link component={RouterLink} to="/signup" variant="body2">
+                  {"Don't have an account? Sign Up"}
+                </Link>
               </Grid>
             </Grid>
           </Box>

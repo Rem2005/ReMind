@@ -1,45 +1,46 @@
 // src/pages/CounselorProfileForm.tsx
-
 import React, { useState } from 'react';
-import { doc, setDoc, getDoc } from 'firebase/firestore'; // <-- Import getDoc
-import { db, auth } from '../firebase';
-import { Box, Button, TextField, Typography, Container, CircularProgress, Card, CardContent } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  CircularProgress,
+  Container,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { useAuth } from '../hooks/useAuth';
+import { saveCounselorProfile } from '../services/counselorService';
 
 interface CounselorProfileFormProps {
   onProfileComplete: () => void;
 }
 
 const CounselorProfileForm: React.FC<CounselorProfileFormProps> = ({ onProfileComplete }) => {
+  const { user } = useAuth();
   const [specialization, setSpecialization] = useState('');
   const [bio, setBio] = useState('');
   const [loading, setLoading] = useState(false);
-  const user = auth.currentUser;
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setLoading(true);
+    setError(null);
 
     try {
-      // --- Start of Fix ---
-      // 1. Fetch the user's document from the 'users' collection to get their name
-      const userDocRef = doc(db, 'users', user.uid);
-      const userDocSnap = await getDoc(userDocRef);
-      const userName = userDocSnap.exists() ? userDocSnap.data().name : user.email; // Use name if it exists
-      // --- End of Fix ---
-
-      // 2. Create the profile in 'counselors' using the fetched name
-      await setDoc(doc(db, 'counselors', user.uid), {
-        name: userName, // <-- Use the correct name here
-        email: user.email,
-        specialization: specialization,
-        bio: bio,
-        isListed: true,
-        createdAt: new Date(),
+      await saveCounselorProfile({
+        uid: user.uid,
+        fallbackName: user.email || 'Counselor',
+        specialization,
+        bio,
       });
       onProfileComplete();
-    } catch (error) {
-      console.error("Error creating profile:", error);
+    } catch {
+      setError('Failed to save profile. Please verify your counselor permissions and try again.');
     } finally {
       setLoading(false);
     }
@@ -50,10 +51,17 @@ const CounselorProfileForm: React.FC<CounselorProfileFormProps> = ({ onProfileCo
       <Box sx={{ mt: 8, textAlign: 'center' }}>
         <Card>
           <CardContent sx={{ p: 4 }}>
-            <Typography variant="h4" gutterBottom>Complete Your Profile</Typography>
+            <Typography variant="h4" gutterBottom>
+              Complete Your Profile
+            </Typography>
             <Typography color="text.secondary" sx={{ mb: 4 }}>
               Fill out your details to get listed and start connecting with users.
             </Typography>
+            {error && (
+              <Alert severity="error" sx={{ mb: 2, textAlign: 'left' }}>
+                {error}
+              </Alert>
+            )}
             <Box component="form" onSubmit={handleSubmit}>
               <TextField
                 label="Your Specialization (e.g., Anxiety, Family Therapy)"
